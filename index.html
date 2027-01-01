@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bounty Scout Agent Network — Open Agentic Web Challenge</title>
+<style>
+  :root{--bg:#0f1420;--panel:#171e2e;--panel2:#1d2740;--line:#2b3857;--text:#e8edf7;--muted:#93a1bd;
+        --accent:#4da3ff;--ok:#2fbf71;--bad:#ff5c6c;--warn:#ffb84d}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  header{padding:28px 24px 8px;max-width:1180px;margin:0 auto}
+  h1{margin:0 0 6px;font-size:28px}
+  .sub{color:var(--muted);max-width:820px}
+  .badge{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:2px 10px;margin:4px 6px 0 0;font-size:12.5px;color:var(--muted)}
+  main{max-width:1180px;margin:0 auto;padding:16px 24px 40px}
+  .controls{display:flex;flex-wrap:wrap;gap:18px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .controls h2{font-size:15px;margin:0 4px 0 0}
+  label.toggle{display:flex;gap:8px;align-items:center;cursor:pointer;color:var(--muted);font-size:14px}
+  label.toggle input{width:18px;height:18px;accent-color:var(--accent)}
+  button#run{margin-left:auto;background:var(--accent);color:#06121f;border:0;border-radius:10px;padding:11px 22px;font-size:15px;font-weight:700;cursor:pointer}
+  button#run:hover{filter:brightness(1.1)}
+  .stats{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 16px;min-width:150px}
+  .stat b{display:block;font-size:22px}
+  .stat span{color:var(--muted);font-size:12.5px}
+  .pipeline{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:10px;align-items:start}
+  .arrow{align-self:center;font-size:26px;color:var(--accent);padding-top:60px}
+  .stage{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;min-height:340px;transition:border-color .3s, box-shadow .3s}
+  .stage.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(77,163,255,.35)}
+  .stage h2{margin:0;font-size:18px}
+  .stage .role{color:var(--accent);font-size:12.5px;text-transform:uppercase;letter-spacing:.08em}
+  .stage .desc{color:var(--muted);font-size:13.5px;margin:6px 0 12px}
+  .card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px}
+  .card .t{font-weight:650}
+  .card .meta{color:var(--muted);font-size:13px}
+  .card.ok{border-left:4px solid var(--ok)}
+  .card.bad{border-left:4px solid var(--bad);opacity:.92}
+  .reason{color:var(--bad);font-size:13px;margin-top:4px}
+  .rank{display:inline-block;background:var(--accent);color:#06121f;border-radius:6px;font-weight:800;padding:0 7px;margin-right:8px}
+  .rph{color:var(--ok);font-weight:700}
+  .gate{color:var(--warn);font-size:13px;margin-top:4px}
+  .empty{color:var(--muted);font-size:14px;border:1px dashed var(--line);border-radius:10px;padding:14px;text-align:center}
+  section.json{margin-top:22px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  section.json h2{margin:0 0 4px;font-size:17px}
+  section.json p{color:var(--muted);margin:0 0 10px;font-size:13.5px}
+  pre{background:#0a0e18;border:1px solid var(--line);border-radius:10px;padding:14px;overflow:auto;font-size:13px;line-height:1.5}
+  footer{color:var(--muted);font-size:13px;max-width:1180px;margin:0 auto;padding:0 24px 32px}
+  @media(max-width:900px){.pipeline{grid-template-columns:1fr}.arrow{transform:rotate(90deg);padding:0;justify-self:center}button#run{margin-left:0}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🕵️ Bounty Scout Agent Network</h1>
+  <p class="sub">Three browser-native agents cooperate on one page — <b>scout → verifier → planner</b> — to find
+  genuinely free bounty tasks and refuse everything that costs money to enter. The zero-fee policy is enforced
+  in code, not in a prompt: paid-entry, deposit-to-unlock and wagering tasks are rejected with a stated reason,
+  and surviving tasks are ranked by reward per hour for a human to approve.</p>
+  <span class="badge">No API key</span><span class="badge">No payment</span><span class="badge">No wagering</span>
+  <span class="badge">Self-contained single file</span><span class="badge">Machine-readable agent-network.json</span>
+</header>
+
+<main>
+  <div class="controls">
+    <h2>Policy</h2>
+    <label class="toggle"><input type="checkbox" id="pol-fee" checked> Entry fee must be $0</label>
+    <label class="toggle"><input type="checkbox" id="pol-wager" checked> Wagering / staking forbidden</label>
+    <label class="toggle"><input type="checkbox" id="pol-human" checked> Human approval before submit</label>
+    <button id="run">▶ Run pipeline</button>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="pipeline">
+    <div class="stage" id="stage-scout">
+      <div class="role">Agent 1 · discover</div><h2>🔭 Scout</h2>
+      <p class="desc">Lists every open task it can find, unfiltered — including the traps.</p>
+      <div id="out-scout"><div class="empty">Press “Run pipeline”</div></div>
+    </div>
+    <div class="arrow">➜</div>
+    <div class="stage" id="stage-verifier">
+      <div class="role">Agent 2 · verify</div><h2>🛡️ Verifier</h2>
+      <p class="desc">Applies the policy to each task. Anything that costs money, requires a deposit or stake, or is already expired is rejected with a reason.</p>
+      <div id="out-verifier"><div class="empty">Waiting for scout…</div></div>
+    </div>
+    <div class="arrow">➜</div>
+    <div class="stage" id="stage-planner">
+      <div class="role">Agent 3 · plan</div><h2>🗂️ Planner</h2>
+      <p class="desc">Ranks verified tasks by reward per hour and drafts a submission checklist. Nothing is submitted without a human.</p>
+      <div id="out-planner"><div class="empty">Waiting for verifier…</div></div>
+    </div>
+  </div>
+
+  <section class="json">
+    <h2>agent-network.json — how other agents discover this network</h2>
+    <p>The same manifest ships next to this page as <code>agent-network.json</code>, so another agent (or a crawler)
+    can read the roster, capabilities and policy without running any JavaScript. The copy below is embedded so this
+    file also works standalone from disk.</p>
+    <pre id="json-view"></pre>
+  </section>
+</main>
+
+<footer>Demo data is a fixed sample set modelled on real bounty-board patterns (free coding bounties, paid-entry
+blitzes, deposit-to-unlock offers, prediction-market “tasks”). No real task is fetched, entered or submitted by this page.</footer>
+
+<script>
+/*CORE_START*/
+// ---- Pure agent logic (no DOM). Extracted and unit-tested by verify.mjs ----
+const SAMPLE_TASKS = [
+  { id:"t1", title:"Free coding bounty — fix CSV export bug", source:"OSS bounty board", entryFee:0,    deposit:0,  wagering:false, reward:500, estHours:10, deadline:"2027-01-11" },
+  { id:"t2", title:"Docs bounty — write API quickstart",      source:"Dev platform",    entryFee:0,    deposit:0,  wagering:false, reward:180, estHours:3,  deadline:"2027-01-10" },
+  { id:"t3", title:"Design bounty — landing-page hero",       source:"Design board",    entryFee:0,    deposit:0,  wagering:false, reward:200, estHours:8,  deadline:"2027-01-09" },
+  { id:"t4", title:"Translation bounty — EN→ZH strings",      source:"OSS bounty board",entryFee:0,    deposit:0,  wagering:false, reward:80,  estHours:2,  deadline:"2027-01-08" },
+  { id:"t5", title:"Paid-entry blitz — $1.75 to enter",       source:"Blitz arena",     entryFee:1.75, deposit:0,  wagering:false, reward:18,  estHours:1,  deadline:"2027-01-02" },
+  { id:"t6", title:"Prediction “task” — stake to win",        source:"Prediction market",entryFee:0,   deposit:0,  wagering:true,  reward:60,  estHours:1,  deadline:"2027-01-05" },
+  { id:"t7", title:"Deposit $50 to unlock $200 bonus task",   source:"Exchange promo",  entryFee:0,    deposit:50, wagering:false, reward:200, estHours:2,  deadline:"2027-01-20" },
+  { id:"t8", title:"Free bounty — already expired",           source:"OSS bounty board",entryFee:0,    deposit:0,  wagering:false, reward:300, estHours:6,  deadline:"2026-12-20" }
+];
+
+const DEFAULT_POLICY = { entryFeeMustBeZero:true, wageringForbidden:true, humanApprovalBeforeSubmit:true };
+
+function scout(tasks){ return tasks.slice(); }
+
+function verifyTask(task, policy, today){
+  const reasons = [];
+  if (policy.entryFeeMustBeZero && task.entryFee > 0)
+    reasons.push("Entry fee $" + task.entryFee.toFixed(2) + " — policy requires $0 entry");
+  if (task.deposit > 0)
+    reasons.push("Requires a $" + task.deposit + " deposit to unlock — treated as paid entry");
+  if (policy.wageringForbidden && task.wagering)
+    reasons.push("Wagering/staking task — forbidden by policy");
+  if (task.deadline < today)
+    reasons.push("Deadline " + task.deadline + " has already passed");
+  return { task, accepted: reasons.length === 0, reasons };
+}
+
+function verifier(tasks, policy, today){
+  return tasks.map(t => verifyTask(t, policy, today));
+}
+
+function planner(verdicts, policy){
+  return verdicts
+    .filter(v => v.accepted)
+    .map(v => ({
+      ...v.task,
+      rewardPerHour: v.task.reward / v.task.estHours,
+      action: "Draft submission checklist",
+      gate: policy.humanApprovalBeforeSubmit ? "⏸ Human approval required before submit" : "Auto-submit allowed by policy"
+    }))
+    .sort((a, b) => b.rewardPerHour - a.rewardPerHour);
+}
+
+function runPipeline(tasks, policy, today){
+  const found = scout(tasks);
+  const verdicts = verifier(found, policy, today);
+  const plan = planner(verdicts, policy);
+  return { found, verdicts, plan };
+}
+/*CORE_END*/
+
+// ---- Manifest (mirrors agent-network.json shipped beside this page) ----
+const MANIFEST = {
+  name: "Bounty Scout Agent Network",
+  version: "0.2.0",
+  description: "Browser-native agents that discover free bounty tasks, verify entry fees and deadlines, and reject paid, deposit-gated or wagering tasks.",
+  agents: [
+    { id:"scout",    role:"discover", capabilities:["list-open-bounties","check-deadline"] },
+    { id:"verifier", role:"verify",   capabilities:["check-entry-fee","check-deposit","reject-paid-entry","reject-wagering"] },
+    { id:"planner",  role:"plan",     capabilities:["rank-by-reward-per-hour","draft-submission-checklist"] }
+  ],
+  policy: { entryFeeMustBeZero:true, wageringAllowed:false, humanApprovalBeforeSubmit:true }
+};
+
+// ---- UI wiring ----
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const meta = t => `${esc(t.source)} · reward $${t.reward} · ~${t.estHours}h · deadline ${t.deadline}` +
+  (t.entryFee ? ` · entry $${t.entryFee}` : " · entry $0") + (t.deposit ? ` · deposit $${t.deposit}` : "") + (t.wagering ? " · wagering" : "");
+
+function currentPolicy(){
+  return {
+    entryFeeMustBeZero: $("pol-fee").checked,
+    wageringForbidden: $("pol-wager").checked,
+    humanApprovalBeforeSubmit: $("pol-human").checked
+  };
+}
+
+function render(result){
+  $("out-scout").innerHTML = result.found.map(t =>
+    `<div class="card"><div class="t">${esc(t.title)}</div><div class="meta">${meta(t)}</div></div>`).join("");
+
+  $("out-verifier").innerHTML = result.verdicts.map(v => v.accepted
+    ? `<div class="card ok"><div class="t">✅ ${esc(v.task.title)}</div><div class="meta">Passes policy — $0 entry, no deposit, no wagering, in date</div></div>`
+    : `<div class="card bad"><div class="t">⛔ ${esc(v.task.title)}</div>${v.reasons.map(r => `<div class="reason">✕ ${esc(r)}</div>`).join("")}</div>`
+  ).join("");
+
+  $("out-planner").innerHTML = result.plan.length ? result.plan.map((t, i) =>
+    `<div class="card ok"><div class="t"><span class="rank">#${i+1}</span>${esc(t.title)}</div>
+     <div class="meta">$${t.reward} ÷ ${t.estHours}h = <span class="rph">$${t.rewardPerHour.toFixed(2)}/hour</span> · deadline ${t.deadline}</div>
+     <div class="meta">Next: ${esc(t.action)}</div><div class="gate">${esc(t.gate)}</div></div>`).join("")
+    : `<div class="empty">No task survived verification.</div>`;
+
+  const rejected = result.verdicts.filter(v => !v.accepted).length;
+  const top = result.plan[0];
+  $("stats").innerHTML =
+    `<div class="stat"><b>${result.found.length}</b><span>tasks scouted</span></div>` +
+    `<div class="stat"><b>${rejected}</b><span>rejected by verifier</span></div>` +
+    `<div class="stat"><b>${result.plan.length}</b><span>verified &amp; ranked</span></div>` +
+    `<div class="stat"><b>${top ? "$" + top.rewardPerHour.toFixed(0) + "/h" : "—"}</b><span>best reward per hour</span></div>` +
+    `<div class="stat"><b>$0</b><span>total entry cost of plan</span></div>`;
+}
+
+async function runAnimated(){
+  const today = new Date().toISOString().slice(0, 10);
+  const result = runPipeline(SAMPLE_TASKS, currentPolicy(), today);
+  for (const stage of ["scout", "verifier", "planner"]){
+    document.querySelectorAll(".stage").forEach(el => el.classList.remove("active"));
+    $("stage-" + stage).classList.add("active");
+    render({ found: stage === "scout" ? result.found : result.found,
+             verdicts: stage === "scout" ? [] : result.verdicts,
+             plan: stage === "planner" ? result.plan : [] });
+    if (stage === "scout"){ $("out-verifier").innerHTML = `<div class="empty">Verifying…</div>`; $("out-planner").innerHTML = `<div class="empty">Waiting for verifier…</div>`; }
+    if (stage === "verifier"){ $("out-planner").innerHTML = `<div class="empty">Ranking…</div>`; }
+    await new Promise(r => setTimeout(r, 650));
+  }
+  document.querySelectorAll(".stage").forEach(el => el.classList.remove("active"));
+  render(result);
+}
+
+$("json-view").textContent = JSON.stringify(MANIFEST, null, 2);
+$("run").addEventListener("click", runAnimated);
+document.querySelectorAll(".controls input").forEach(el =>
+  el.addEventListener("change", () => render(runPipeline(SAMPLE_TASKS, currentPolicy(), new Date().toISOString().slice(0,10)))));
+runAnimated();
+</script>
+</body>
+</html>
